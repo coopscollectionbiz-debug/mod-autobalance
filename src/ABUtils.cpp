@@ -1551,9 +1551,22 @@ AutoBalanceStatModifiers getStatModifiers (Map* map, Creature* creature)
     // Per-creature modifiers applied last
     // AutoBalance.StatModifier.PerCreature
     //
-    if (creature && hasStatModifierCreatureOverride(creature->GetEntry()))
+    // A raid boss's 25-player / heroic stats come from a difficulty template (creature_template.difficulty_entry_N)
+    // whose entry differs from GetEntry(), which stays the base entry. An override on that difficulty entry wins, so a
+    // 25-player boss can be tuned without touching its 10-player self (ICC 25 at ilvl 251, 11-25); otherwise the base
+    // entry applies to every difficulty, as before.
+    uint32 overrideEntry = 0;
+    if (creature)
     {
-        AutoBalanceStatModifiers* myCreatureOverrides = &statModifierCreatureOverrides[creature->GetEntry()];
+        uint32 const templateEntry = creature->GetCreatureTemplate() ? creature->GetCreatureTemplate()->Entry : 0;
+        if (templateEntry && templateEntry != creature->GetEntry() && hasStatModifierCreatureOverride(templateEntry))
+            overrideEntry = templateEntry;
+        else if (hasStatModifierCreatureOverride(creature->GetEntry()))
+            overrideEntry = creature->GetEntry();
+    }
+    if (overrideEntry)
+    {
+        AutoBalanceStatModifiers* myCreatureOverrides = &statModifierCreatureOverrides[overrideEntry];
 
         if (myCreatureOverrides->global != -1)
             statModifiers.global = myCreatureOverrides->global;
